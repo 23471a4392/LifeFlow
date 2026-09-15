@@ -1,0 +1,361 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  name         String
+  avatarUrl    String?
+  phone        String?
+  address      String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  profile            Profile?
+  emergencyContacts  EmergencyContact[]
+  documents          Document[]
+  vehicles           Vehicle[]
+  homeProperties     HomeProperty[]
+  subscriptions      Subscription[]
+  payments           Payment[]
+  maintenanceTasks   MaintenanceTask[]
+  situations         Situation[]
+  situationActions   SituationAction[]
+  notifications      Notification[]
+  activityLogs       ActivityLog[]
+  reminders          Reminder[]
+  passwordResetTokens PasswordResetToken[]
+
+  @@index([email])
+}
+
+model Profile {
+  id                   String   @id @default(uuid())
+  userId               String   @unique
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dateOfBirth          DateTime?
+  bloodGroup           String?
+  allergies            String?  // Comma-separated or text
+  medicalNotes         String?
+  emergencyInstructions String?
+  idType               String?  // Passport, Driver's License, National ID
+  idNumber             String?
+  idExpiry             DateTime?
+  updatedAt            DateTime @updatedAt
+}
+
+model EmergencyContact {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  relationship String
+  phone        String
+  email        String?
+  isPrimary    Boolean  @default(false)
+  priority     String   @default("HIGH") // CRITICAL, HIGH, MEDIUM, LOW
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  situationActions SituationAction[]
+
+  @@index([userId])
+}
+
+model Document {
+  id             String    @id @default(uuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  category       String    // IDENTIFICATION, INSURANCE, VEHICLE, FINANCIAL, EDUCATION, PROPERTY, OTHER
+  documentNumber String?
+  issueDate      DateTime?
+  expiryDate     DateTime?
+  issuingOrg     String?
+  notes          String?
+  fileUrl        String?
+  fileName       String?
+  fileSize       Int?
+  status         String    @default("VALID") // VALID, EXPIRING_SOON, EXPIRED
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  situationActions SituationAction[]
+
+  @@index([userId])
+  @@index([category])
+  @@index([expiryDate])
+}
+
+model Vehicle {
+  id                String    @id @default(uuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name              String    // e.g. "2023 Honda Civic"
+  make              String?
+  model             String?
+  year              Int?
+  regNumber         String    // Plate or Registration
+  vin               String?
+  insuranceProvider String?
+  policyNumber      String?
+  insuranceExpiry   DateTime?
+  lastServiceDate   DateTime?
+  nextServiceDue    DateTime?
+  pollutionExpiry   DateTime?
+  notes             String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model HomeProperty {
+  id                   String    @id @default(uuid())
+  userId               String
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                 String    // e.g. "Primary Residence", "Downtown Apartment"
+  address              String
+  propertyType         String    @default("HOUSE") // APARTMENT, HOUSE, CONDO, TOWNHOUSE
+  emergencyShutoffNotes String?  // Water main, electric breaker, gas shutoff instructions
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  utilities            HomeUtility[]
+  appliances           HomeAppliance[]
+  serviceContacts      HomeServiceContact[]
+
+  @@index([userId])
+}
+
+model HomeUtility {
+  id             String       @id @default(uuid())
+  homeId         String
+  home           HomeProperty @relation(fields: [homeId], references: [id], onDelete: Cascade)
+  userId         String
+  name           String       // Water, Electricity, Gas, Internet, Trash
+  provider       String?
+  accountNumber  String?
+  emergencyPhone String?
+  notes          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([homeId])
+  @@index([userId])
+}
+
+model HomeAppliance {
+  id             String       @id @default(uuid())
+  homeId         String
+  home           HomeProperty @relation(fields: [homeId], references: [id], onDelete: Cascade)
+  userId         String
+  name           String       // AC Unit, Water Heater, Refrigerator
+  brand          String?
+  model          String?
+  purchaseDate   DateTime?
+  warrantyExpiry DateTime?
+  notes          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([homeId])
+  @@index([userId])
+}
+
+model HomeServiceContact {
+  id            String       @id @default(uuid())
+  homeId        String
+  home          HomeProperty @relation(fields: [homeId], references: [id], onDelete: Cascade)
+  userId        String
+  serviceType   String       // ELECTRICIAN, PLUMBER, INTERNET, AC_SERVICE, APPLIANCE_REPAIR, OTHER
+  companyName   String
+  contactPerson String?
+  phone         String
+  email         String?
+  notes         String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([homeId])
+  @@index([userId])
+}
+
+model Subscription {
+  id               String   @id @default(uuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name             String
+  category         String   // STREAMING, SOFTWARE, UTILITY, FITNESS, INSURANCE, OTHER
+  amount           Float
+  currency         String   @default("USD")
+  billingFrequency String   @default("MONTHLY") // MONTHLY, YEARLY, QUARTERLY, WEEKLY
+  nextBillingDate  DateTime
+  status           String   @default("ACTIVE") // ACTIVE, PAUSED, CANCELLED
+  websiteUrl       String?
+  notes            String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([userId])
+  @@index([nextBillingDate])
+}
+
+model Payment {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  amount    Float
+  currency  String    @default("USD")
+  dueDate   DateTime
+  category  String    // BILL, LOAN, RENT, CREDIT_CARD, TAX, OTHER
+  status    String    @default("PENDING") // PENDING, PAID, OVERDUE
+  recipient String?
+  notes     String?
+  paidAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([dueDate])
+  @@index([status])
+}
+
+model MaintenanceTask {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  category    String    // HOME, VEHICLE, APPLIANCE, DOCUMENT, HEALTH, OTHER
+  dueDate     DateTime
+  priority    String    @default("MEDIUM") // CRITICAL, HIGH, MEDIUM, LOW
+  recurrence  String    @default("NONE") // NONE, DAILY, WEEKLY, MONTHLY, QUARTERLY, BIANNUALLY, YEARLY
+  status      String    @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED, OVERDUE
+  notes       String?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([dueDate])
+  @@index([status])
+}
+
+model Situation {
+  id              String    @id @default(uuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  situationKey    String    // VEHICLE_ACCIDENT, HOME_EMERGENCY, TRAVEL_PROBLEM, etc.
+  title           String
+  description     String
+  status          String    @default("ACTIVE") // ACTIVE, RESOLVED, ABANDONED
+  severity        String    @default("HIGH") // CRITICAL, HIGH, MEDIUM, LOW
+  triageAnswers   String    @default("{}") // JSON string of triage questionnaire responses
+  linkedEntityIds String    @default("{}") // JSON string of linked vehicleId, docId, contactId, etc.
+  startedAt       DateTime  @default(now())
+  resolvedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  actions         SituationAction[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([situationKey])
+}
+
+model SituationAction {
+  id              String            @id @default(uuid())
+  userId          String
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  situationId     String?
+  situation       Situation?        @relation(fields: [situationId], references: [id], onDelete: Cascade)
+  title           String
+  description     String
+  priority        String            @default("HIGH") // CRITICAL, HIGH, MEDIUM, LOW
+  status          String            @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED, SKIPPED
+  dueDate         DateTime?
+  completedAt     DateTime?
+  linkedDocId     String?
+  linkedDoc       Document?         @relation(fields: [linkedDocId], references: [id], onDelete: SetNull)
+  linkedContactId String?
+  linkedContact   EmergencyContact? @relation(fields: [linkedContactId], references: [id], onDelete: SetNull)
+  notes           String?
+  order           Int               @default(0)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([userId])
+  @@index([situationId])
+  @@index([status])
+  @@index([priority])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   @default("INFO") // EMERGENCY, WARNING, INFO, SUCCESS
+  link      String?
+  isRead    Boolean  @default(false)
+  readAt    DateTime?
+  metadata  String?  // JSON string
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([isRead])
+}
+
+model ActivityLog {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action      String   // CREATE, UPDATE, DELETE, COMPLETE, START_SITUATION, RESOLVE_SITUATION
+  module      String   // AUTH, VAULT, CONTACTS, DOCUMENTS, VEHICLES, HOME, FINANCE, MAINTENANCE, SITUATIONS, ACTIONS
+  description String
+  metadata    String?  // JSON string
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([module])
+  @@index([createdAt])
+}
+
+model Reminder {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  dueAt      DateTime
+  entityType String   // DOCUMENT, PAYMENT, MAINTENANCE, SITUATION_ACTION
+  entityId   String
+  status     String   @default("PENDING") // PENDING, TRIGGERED, DISMISSED
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId])
+  @@index([dueAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([token])
+}
